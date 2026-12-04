@@ -138,3 +138,17 @@
 - §6 由 C07、C12、C13、C14、C26 覆盖（分发/安装/吊销）；
 - §7 由 C05、C06、C08、C18、C20 覆盖（调用/确认/存储隔离）；
 - 本表 code 集合由 `tools/spec-lint.mjs` 与 `validator/src/validate.mjs` 做双向静态核对。
+
+## 9. MCP 桥接 / 完整性 / 审计链（22 · 23）
+
+| code | 触发 | 宿主动作 | 定义 |
+|---|---|---|---|
+| `MCP_VERSION_UNSUPPORTED` | MCP server 声明版本与宿主支持集无交集（≤ 2025-06-18） | 拒绝桥接该 server | 22 §2 |
+| `MCP_AUDIENCE_MISMATCH` | 提供 token 的 `audience` 与目标资源不符 | 拒绝该次调用 | 22 §5 |
+| `MCP_TOKEN_PASSTHROUGH` | 宿主全局 token 被透传给被桥接 server | 拒绝该次调用 | 22 §5 |
+| `MCP_TOOL_BUDGET_EXCEEDED` | 单个 `tools/list` 导出超 token 预算 | 转按需发现，不静默截断 | 22 §6 |
+| `DIGEST_DRIFT` | 激活前复算摘要与安装期基线不符（rug pull） | 拒绝激活并进 `error` | 23 §2 |
+| `AUDIT_CHAIN_BROKEN` | 审计哈希链 `prevHash` 或摘要校验失败 | 报错并冻结导出 | 23 §3 |
+
+> §9 的码由 M 套件（M01–M20）、P 套件（P01–P06）、A 套件（A01–A05）与 I 套件（I01–I08）
+> 覆盖；参考内核实现见 `src/lib/axp/mcp-bridge.ts`、`digest.ts`、`audit-chain.ts`。

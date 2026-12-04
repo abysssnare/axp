@@ -86,7 +86,7 @@ C01–C26 验证**运行时行为**，I01–I10（21 §11）验证**第三方 Ap
 
 | 断言 | 内容 |
 |---|---|
-| S01 | `spec/01..21` 编号连续、全部存在；5 个附属 schema 可被 `JSON.parse` |
+| S01 | `spec/01..23` 编号连续、全部存在；5 个附属 schema 可被 `JSON.parse` |
 | S02 | `02-manifest.schema.json` 的 21 个顶层 `properties` 与 `14-manifest-reference.md` 表格字段集合**完全一致** |
 | S03 | 全部 `panel.json`（规范仓 fixtures + 示例仓）通过 `15-panel.schema.json`，且 `children[]` 引用的 id 都存在 |
 | S04 | 现场生成的 `registry.json` / `install-intent.json` / `index.json` 分别通过 16 / 16 / 10 的 schema |
@@ -97,3 +97,14 @@ C01–C26 验证**运行时行为**，I01–I10（21 §11）验证**第三方 Ap
 | S09 | `host.json` 通过 `21-host-capabilities.schema.json`；`hostLevel` 与 `conformance.notImplemented` 自洽；`uiForms` 含 `panel` 时 `panelForms` 非空（对应 21 章 I01） |
 
 输出 `axp-spec-lint/1.0` JSON，失败退出码 1。CI 与 `scripts/site-check.mjs` 都会调用它。
+
+## 6. v1.1.0 P0 新增：MCP 桥接与完整性套件（M / P / A / I）
+
+| 套件 | 位置 | 覆盖 |
+|---|---|---|
+| M 套件（M01–M20） | 参考内核 `src/lib/axp/__tests__/mcp-bridge.test.ts` | MCP 版本协商、`resultType`↔`kind`、MRTR 重放、工具映射、导出预算、token 隔离 |
+| P 套件（P01–P06） | `src/lib/axp/__tests__/digest.test.ts` | 摘要规范化、基线复验、rug pull、吊销 |
+| A 套件（A01–A05） | `src/lib/axp/__tests__/audit-chain.test.ts` | 审计哈希链追加、篡改定位、落盘往返与导出 |
+| I 套件（I01–I08） | `axp-android-host/conformance`（Java core） | Android core 的摘要固定、pinned 验签、吊销、审计链落盘 |
+
+这四套与 C / S 套件在 CI 并列执行：M/P/A 由 `bun test` 运行，I 由 `IntegrityRunner` 运行。

@@ -68,7 +68,7 @@ public final class AxpHost {
         try (InputStream in = new FileInputStream(f)) { int n = 0, r; while ((r = in.read(b, n, b.length - n)) > 0) n += r; }
         return new String(b, 0, b.length, StandardCharsets.UTF_8);
     }
-    static void write(File f, Object o) {
+    public static void write(File f, Object o) {
         try { f.getParentFile().mkdirs(); try (FileOutputStream s = new FileOutputStream(f)) { s.write(Json.stringify(o).getBytes(StandardCharsets.UTF_8)); s.write('\n'); } }
         catch (IOException e) { throw new Err("IO_FAILED", e.getMessage()); }
     }
@@ -99,7 +99,7 @@ public final class AxpHost {
         if (f.isDirectory()) { File[] ch = f.listFiles(); if (ch != null) for (File c : ch) deleteTree(c); }
         f.delete();
     }
-    static Map<String, Object> manifest(File dir) { return json(new File(dir, "axp.json")); }
+    public static Map<String, Object> manifest(File dir) { return json(new File(dir, "axp.json")); }
 
     /** 规范化摘要：排除 META-INF/AXP-* 签名块，按路径排序 */
     public static String digestDir(File dir) {

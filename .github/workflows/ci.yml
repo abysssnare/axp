@@ -27,6 +27,25 @@ jobs:
       - name: ESLint
         run: bun run lint
 
+  kernel-test:
+    name: 参考内核 · MCP 桥接 / 摘要固定 / 审计链（M · P · A 套件）
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: 检出仓库
+        uses: actions/checkout@v4
+
+      - name: 安装 Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: TypeScript 编译（新增内核模块）
+        run: bun build src/lib/axp/mcp-bridge.ts src/lib/axp/digest.ts src/lib/axp/audit-chain.ts --outdir /tmp/axp-kernel
+
+      - name: 内核一致性套件 M/P/A（31 条）
+        run: bun test src/lib/axp/__tests__
+
   axp-spec:
     name: AXP Package · 规范 / 工具链 / 一致性
     runs-on: ubuntu-latest
@@ -120,6 +139,25 @@ jobs:
       - name: Java core 编译 + C01–C26
         run: |
           java axp-android-host/conformance/ConformanceRunner.java \
+            "$PWD/axp-spec/axp/test/fixtures" "$PWD/axp-android-host"
+
+  android-integrity:
+    name: Android 宿主 · 摘要固定 / pinned 验签 / 审计链（I 套件）
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: 检出仓库
+        uses: actions/checkout@v4
+
+      - name: 安装 JDK 11（带 jdk.compiler，支持 --release 8）
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '11'
+
+      - name: core + SignaturePolicy 编译 + I01–I09
+        run: |
+          java axp-android-host/conformance/IntegrityRunner.java \
             "$PWD/axp-spec/axp/test/fixtures" "$PWD/axp-android-host"
 
   docs-links:

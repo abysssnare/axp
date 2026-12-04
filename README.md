@@ -50,6 +50,9 @@ AXP 兼容宿主；所有跨边界通信必须经过总线并留下审计轨迹�
 | `kernel.ts` | §4 §9 | install / transition / uninstall 状态机、心跳、故障注入 |
 | `memory-plugin.ts` | §10 | `agent.memory` 参考实现：write / recall / forget / sweep |
 | `seed.ts` | — | 官方默认插件集与市场目录（五类扩展点全覆盖） |
+| `mcp-bridge.ts` | spec/22 | MCP 互操作桥接：版本协商、`resultType`↔`kind`、MRTR 重放、工具导出预算、token 隔离（v1.1.0 P0-1） |
+| `digest.ts` | spec/23 | 清单摘要规范化与基线复验、rug pull 防护、吊销（v1.1.0 P0-3） |
+| `audit-chain.ts` | spec/23 | 审计哈希链：追加写、篡改定位、落盘往返、可导出签名链头（v1.1.0 P0-2） |
 
 ## HTTP API
 

@@ -70,3 +70,4 @@ bun.lock
 /axp-plugin-memory/
 # AXP Android 宿主一致性套件编译产物
 /axp-android-host/conformance/out/
+/axp-android-host/conformance/out-integrity/

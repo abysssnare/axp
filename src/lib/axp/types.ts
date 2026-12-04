@@ -239,3 +239,75 @@ export interface BusEvent {
   level: EventLevel
   createdAt: string
 }
+
+/* ------------------------------------------------------------------ */
+/* 12. MCP 互操作桥接 / 完整性 / 审计链（v1.1.0 P0 扩展）                 */
+/*     规范依据：spec/22（MCP 兼容附录）、spec/23（摘要固定）、spec/19   */
+/* ------------------------------------------------------------------ */
+
+/** 内核对外声明的 AXP 协议版本 */
+export const AXP_PROTOCOL_VERSION = '1.1.0'
+
+/** MCP 主兼容目标：核心规范版本（无状态请求 / 响应） */
+export const MCP_CORE_VERSION = '2026-07-28'
+
+/** MCP 降级适配目标：旧版握手 / Mcp-Session-Id / SSE 重连 */
+export const MCP_LEGACY_VERSION = '2025-11-25'
+
+/** 桥接以 MCP 官方扩展命名注册，不占用 io.modelcontextprotocol 前缀 */
+export const MCP_BRIDGE_EXTENSION = 'com.axp/bridge'
+
+/** 单个 tools/list 导出的 token 预算（o200k 口径近似） */
+export const TOOLS_LIST_TOKEN_BUDGET = 4000
+
+/** 默认激活能力数上限，超出部分转按需发现 */
+export const DEFAULT_ACTIVE_TOOL_LIMIT = 12
+
+/** 版本协商结果模式 */
+export type McpVersionMode = 'core' | 'legacy' | 'unsupported'
+
+/** MCP 桥接配置 —— 挂载一个 MCP server 的最小描述 */
+export interface McpBridgeConfig {
+  /** 传输绑定：本地子进程 / 回环 HTTP / 进程内 / 远程流式 HTTP */
+  transport: 'stdio' | 'loopback-http' | 'in-process' | 'streamable-http'
+  /** 远端端点；stdio 绑定为空 */
+  endpoint?: string
+  /** 该 server 独立 token 的作用域（禁与宿主全局 token 混用） */
+  audience?: string
+  /** 期望协商到的协议版本 */
+  preferVersion?: string
+}
+
+/** 清单摘要基线 —— 安装期固化，激活前复验（防 rug pull） */
+export interface DigestBaseline {
+  id: string
+  version: SemVer
+  publisher: string
+  /** 规范化清单的 sha256，形如 "sha256:<64hex>" */
+  digest: string
+  scheme: 'apk-v3' | 'pinned'
+  pinnedAt: string
+}
+
+/** 审计哈希链记录 —— 追加写，prevHash 串联，篡改可检 */
+export interface AuditRecord {
+  seq: number
+  at: string
+  kind: string
+  subject: string | null
+  payload: Record<string, unknown>
+  prevHash: string
+  hash: string
+}
+
+/** v1.1.0 P0 扩展新增错误码（详见 spec/19-error-codes.md §9） */
+export const P0_ERROR_CODES = [
+  'MCP_VERSION_UNSUPPORTED',
+  'MCP_TOKEN_PASSTHROUGH',
+  'MCP_AUDIENCE_MISMATCH',
+  'MCP_TOOL_BUDGET_EXCEEDED',
+  'DIGEST_DRIFT',
+  'AUDIT_CHAIN_BROKEN',
+] as const
+
+export type P0ErrorCode = (typeof P0_ERROR_CODES)[number]
