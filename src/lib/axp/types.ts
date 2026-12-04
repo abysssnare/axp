@@ -311,3 +311,87 @@ export const P0_ERROR_CODES = [
 ] as const
 
 export type P0ErrorCode = (typeof P0_ERROR_CODES)[number]
+
+/* ------------------------------------------------------------------ */
+/* 13. MCP 互操作 v2.0 通用落盘形态（P1 扩展）                           */
+/*     仅供外部工具读取的无依赖投影，保持与宿主实现解耦                   */
+/* ------------------------------------------------------------------ */
+
+/** 宿主导出的 outbox 落盘形态（spec/24 §3）：进程重启后据此重建待投递队列 */
+export const AXP_OUTBOX_STORAGE = 'axp-outbox/1.0'
+
+/* ------------------------------------------------------------------ */
+/* 14. AXP v2.0 演进：传输绑定 / 发现 / 命名空间 / 上下文预算（P1 扩展）   */
+/*     规范依据：spec/24（传输绑定）、spec/26（发现与 Registry）、        */
+/*     spec/27（上下文预算与命名空间）；错误码见 spec/19 §10             */
+/* ------------------------------------------------------------------ */
+
+/** 内核对外声明的 AXP v2.0 协议版本 */
+export const AXP_PROTOCOL_VERSION_V2 = '2.0.0'
+
+/** 端侧传输绑定（spec/24 §1）：binder / loopback-HTTP / in-process / stdio */
+export const TRANSPORT_BINDINGS = ['binder', 'loopback-http', 'in-process', 'stdio'] as const
+
+export type TransportBinding = (typeof TRANSPORT_BINDINGS)[number]
+
+/** 持久化 outbox 条目的状态（spec/24 §3） */
+export type OutboxState = 'pending' | 'sent' | 'acked'
+
+/** 一次性请求的持久化 outbox 条目；断线后按 idempotencyKey 重放 */
+export interface OutboxEntry {
+  /** 条目 id（本地唯一） */
+  id: string
+  /** 使用的传输绑定 */
+  binding: TransportBinding
+  /** 方法名，如 "tools/call" */
+  method: string
+  /** 请求参数 */
+  params: Record<string, unknown>
+  /** 幂等键：同一逻辑请求重放时保持不变 */
+  idempotencyKey: string
+  /** 已尝试投递次数 */
+  attempts: number
+  /** 状态 */
+  state: OutboxState
+  createdAt: string
+}
+
+/** 发现结果（spec/26）：对齐 MCP `server/discover` 字段 */
+export interface DiscoverResult {
+  protocolVersion: string
+  supportedVersions: string[]
+  capabilities: Record<string, boolean>
+  /** 清单缓存有效期（毫秒） */
+  ttlMs: number
+  cacheScope: 'host' | 'global'
+  /** 宿主一致性等级 */
+  hostLevel: string
+  /** 支持的扩展寻址，如 ["com.axp/bridge"] */
+  extensions: string[]
+}
+
+/** 上下文预算（spec/27）：清单必填字段，约束激活与导出规模 */
+export interface ContextBudget {
+  /** 默认激活能力数上限 */
+  maxActiveCapabilities: number
+  /** 单能力描述 token 上限 */
+  perCapabilityTokens: number
+  /** 上下文总 token 上限 */
+  totalTokens: number
+  /** 超预算时是否转按需加载（false 则整批拒绝） */
+  onDemand: boolean
+}
+
+/** v2.0 P1 扩展新增错误码（详见 spec/19-error-codes.md §10） */
+export const P1_ERROR_CODES = [
+  'NAMESPACE_INVALID',
+  'CONTEXT_BUDGET_EXCEEDED',
+  'OUTBOX_ATTEMPTS_EXCEEDED',
+  'UNSUPPORTED_PROTOCOL_VERSION',
+  'TRANSPORT_BINDING_UNSUPPORTED',
+  'REGISTRY_NOT_VERIFIED',
+  'REGISTRY_REPUTATION_TOO_LOW',
+  'REGISTRY_VERSION_MISMATCH',
+] as const
+
+export type P1ErrorCode = (typeof P1_ERROR_CODES)[number]

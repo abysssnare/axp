@@ -97,7 +97,7 @@ const validateBy = (v, schema) => schemaErrors(v, schema, schema);
 await check('S01', () => {
   const all = files(SPEC);
   const md = all.filter(f => f.endsWith('.md'));
-  for (let i = 1; i <= 23; i++) {
+  for (let i = 1; i <= 28; i++) {
     const n = String(i).padStart(2, '0');
     assert(all.some(f => f.startsWith(n + '-') && (f.endsWith('.md') || f.endsWith('.json'))),
       'missing spec/' + n + '-*');
@@ -249,6 +249,43 @@ await check('S09', () => {
   }
   return 'host.json conforms; hostLevel=' + jd(candidates[0]).hostLevel +
          ', notImplemented=' + jd(candidates[0]).conformance.notImplemented.length + ' items';
+});
+
+/* ---------- S10 P1 错误码集合与 19 §10 表一致 ---------- */
+await check('S10', () => {
+  const types = rd(path.join(DELIVERY, 'src/lib/axp/types.ts'));
+  const block = types.match(/P1_ERROR_CODES\s*=\s*\[([\s\S]*?)\]/);
+  assert(block, 'P1_ERROR_CODES not found in src/lib/axp/types.ts');
+  const fromTypes = [...block[1].matchAll(/'([A-Z][A-Z0-9_]+)'/g)].map(m => m[1]).sort();
+  assert(fromTypes.length > 0, 'P1_ERROR_CODES is empty');
+  const doc = rd(path.join(SPEC, '19-error-codes.md'));
+  const sec10 = doc.split('## 10.')[1] || '';
+  assert(sec10, '19-error-codes.md §10 missing');
+  const fromDoc = [...sec10.matchAll(/^\| `([A-Z][A-Z0-9_]+)` \|/gm)].map(m => m[1]).sort();
+  const onlyTypes = fromTypes.filter(c => !fromDoc.includes(c));
+  const onlyDoc = fromDoc.filter(c => !fromTypes.includes(c));
+  assert(!onlyTypes.length && !onlyDoc.length,
+    'P1 codes mismatch: only-in-types=' + onlyTypes + ' only-in-doc=' + onlyDoc);
+  return fromTypes.length + ' P1 codes aligned (types.ts <-> 19 sec10)';
+});
+
+/* ---------- S11 v2.0 演进章节存在且口径一致 ---------- */
+await check('S11', () => {
+  const need = {
+    '24-transport-binding.md': ['binder', 'loopback-http', 'in-process', 'stdio', 'idempotencyKey', 'MAX_OUTBOX_ATTEMPTS'],
+    '25-signing-distribution.md': ['apk-v3', 'pinned', 'INSTALL_REVOKED', 'HOT_SIGNATURE_FAILED'],
+    '26-discovery-registry.md': ['plugin/discover', 'ttlMs', 'cacheScope', 'reputation'],
+    '27-context-budget-namespace.md': ['reverse-domain', 'maxActiveCapabilities', 'totalTokens', 'onDemand'],
+    '28-envelope-bus-memory-v2.md': ['idempotencyKey', 'subscriptions/listen', 'trace'],
+  };
+  for (const [f, keys] of Object.entries(need)) {
+    const p = path.join(SPEC, f);
+    assert(fs.existsSync(p), 'missing spec/' + f);
+    const t = rd(p);
+    const miss = keys.filter(k => !t.includes(k));
+    assert(!miss.length, f + ' missing tokens: ' + miss.join(','));
+  }
+  return Object.keys(need).length + ' v2.0 chapters present and consistent';
 });
 
 const passed = results.filter(r => r.ok).length;

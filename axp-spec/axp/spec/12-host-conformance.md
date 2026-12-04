@@ -108,3 +108,16 @@ C01–C26 验证**运行时行为**，I01–I10（21 §11）验证**第三方 Ap
 | I 套件（I01–I08） | `axp-android-host/conformance`（Java core） | Android core 的摘要固定、pinned 验签、吊销、审计链落盘 |
 
 这四套与 C / S 套件在 CI 并列执行：M/P/A 由 `bun test` 运行，I 由 `IntegrityRunner` 运行。
+
+## 7. v2.0 演进新增：传输绑定 / 发现 / 命名空间套件（T / D / N）
+
+P1 演进（规范 24–28）新增三套参考内核断言，与 M/P/A 同由 `bun test` 运行：
+
+| 套件 | 位置 | 覆盖 |
+|---|---|---|
+| T 套件（T01–T10） | 参考内核 `src/lib/axp/__tests__/transport.test.ts` | 四种绑定与能力矩阵、非法绑定、幂等键、outbox 入队/重放/丢弃、落盘往返（24 §12） |
+| D 套件（D01–D09） | 参考内核 `src/lib/axp/__tests__/discover.test.ts` | `plugin/discover`、缓存有效期、Registry 验签/信誉/版本策展与确定性排序（26 §14） |
+| N 套件（N01–N09） | 参考内核 `src/lib/axp/__tests__/namespace.test.ts` | 四段式命名空间、上下文预算自洽与装载确定性（27 跨章约束） |
+
+静态断言同步扩展到 **S01–S15**：S10 校验 `P1_ERROR_CODES` 与 `19-error-codes.md` §10 表一致，
+S11 校验 v2.0 新增章节（24–28）存在且与 `plugin/discover` / 传输绑定 / 命名空间口径一致。

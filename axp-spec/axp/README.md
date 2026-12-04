@@ -26,7 +26,7 @@ node validator/test/run-tests.mjs            # 31/31
 python3 validator/test/schema-crosscheck.py # 47/47（双引擎）
 node runtime/test/smoke.mjs                 # 30/30
 node tools/conformance.mjs --json           # 26/26（分发/安装/Agent/UI/存储）
-node tools/spec-lint.mjs --json             # 9/9（规范文本自洽，含 S09 host.json）
+node tools/spec-lint.mjs --json             # 15/15（规范文本自洽，含 S09 host.json、S10–S15 v2.0 结构）
 node ../scripts/site-check.mjs --prebuild   # 夹具与新增文档完整性
 ```
 
@@ -41,6 +41,18 @@ M / P / A 套件（MCP 桥接、摘要固定、审计链）由参考内核的 `b
 ```
 validator/    零依赖校验器 + 31 条行为用例 + 47 项 Python 交叉复核
 cli/          axp 命令：new/validate/seal/pack/inspect/publish/index/install/
+              uninstall/list/enable/disable/agent-tools/invoke/ui/conformance
+runtime/      Node 参考宿主（声明 AXP-3），30 条端到端断言
+sdk/sdk-js/   TypeScript 类型定义
+reference-host/android/  旧 Kotlin 骨架（保留作规范语义参考；真机宿主已独立成仓）
+tools/conformance.mjs    C01–C26
+test/fixtures/           内部测试夹具
+```
+
+完整命令见 [`docs/cli-reference.md`](docs/cli-reference.md)；真机构建见 [`docs/cookbook-android-host.md`](docs/cookbook-android-host.md)。
+
+> 本仓内容由 AI 辅助生成并工程化验证；生产落地前按 `docs/host-checklist.md` 与 `spec/12` 逐项验证签名、权限梯度、热加载回滚三条安全路径。
+l/pack/inspect/publish/index/install/
               uninstall/list/enable/disable/agent-tools/invoke/ui/conformance
 runtime/      Node 参考宿主（声明 AXP-3），30 条端到端断言
 sdk/sdk-js/   TypeScript 类型定义

@@ -152,3 +152,20 @@
 
 > §9 的码由 M 套件（M01–M20）、P 套件（P01–P06）、A 套件（A01–A05）与 I 套件（I01–I08）
 > 覆盖；参考内核实现见 `src/lib/axp/mcp-bridge.ts`、`digest.ts`、`audit-chain.ts`。
+
+## 10. 传输 / 发现 / 命名空间 / 上下文预算（24 · 26 · 27）
+
+| Code | 含义 | 处理 | 依据 |
+|---|---|---|---|
+| `NAMESPACE_INVALID` | 能力全限定名不符合四段式 | 拒绝登记 | 27 §1 |
+| `CONTEXT_BUDGET_EXCEEDED` | 上下文预算超限且 `onDemand=false` | 整批拒绝 | 27 §2 |
+| `OUTBOX_ATTEMPTS_EXCEEDED` | outbox 条目重放次数超限 | 丢弃并记审计 | 24 §3.3 |
+| `UNSUPPORTED_PROTOCOL_VERSION` | `plugin/discover` 请求版本不受支持 | 拒绝并回退 | 26 §1 |
+| `TRANSPORT_BINDING_UNSUPPORTED` | 传输绑定不在四种之内 | 拒绝 | 24 §1 |
+| `REGISTRY_NOT_VERIFIED` | Registry 条目未验签 | 过滤排除 | 26 §3 |
+| `REGISTRY_REPUTATION_TOO_LOW` | 信誉分低于阈值 | 过滤排除 | 26 §3 |
+| `REGISTRY_VERSION_MISMATCH` | AXP 版本不匹配 | 过滤排除 | 26 §3 |
+
+> §10 的码由 T 套件（T01–T10）、D 套件（D01–D09）、N 套件（N01–N09）覆盖；
+> 参考内核实现见 `src/lib/axp/transport.ts`、`discover.ts`、`namespace.ts`；
+> 这 8 个码与 `types.ts` 的 `P1_ERROR_CODES` 一一对应，由 S10 断言集合一致。
