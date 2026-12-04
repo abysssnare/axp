@@ -13,8 +13,10 @@
 | `spec/03`–`09` | impl / 权限 / 域 / UI 词汇 / 表达映射 / 热加载 / 版本 |
 | **`spec/10-distribution-index.md`** + `10-index.schema.json` | 分发、索引、十步 `install`、`session-install`、更新/吊销（M6） |
 | **`spec/11-plugin-management-agent.md`** | 注册表、`agent-tools`、`ctx.storage`、插件 UI 入口 |
-| **`spec/12-host-conformance.md`** | C01–C26 运行时断言 + S01–S09 静态断言 |
+| **`spec/12-host-conformance.md`** | C01–C26 运行时断言 + S01–S09 静态断言 + M/P/A/I 套件索引 |
 | **`spec/13`–`21`** | 术语与约定 / 字段全参考 / UI DSL / 宿主上下文 / 域适配器 / 安全模型 / 错误码总表 / 兼容性与治理 / **Android App 接入** |
+| **`spec/22-mcp-bridge.md`** | **MCP 互操作桥接**：版本协商、原语映射、MRTR、token 隔离、导出预算（v1.1.0 P0-1） |
+| **`spec/23-digest-pinning.md`** | **清单摘要固定与 rug pull 防护**：基线复验、吊销、可导出审计链（v1.1.0 P0-2/P0-3） |
 | `spec/15-panel.schema.json` · `16-registry.schema.json` · `16-install-intent.schema.json` · `21-host-capabilities.schema.json` | v1.1 新增的宿主层/界面层/能力声明 schema |
 
 ## 自检
@@ -28,7 +30,11 @@ node tools/spec-lint.mjs --json             # 9/9（规范文本自洽，含 S09
 node ../scripts/site-check.mjs --prebuild   # 夹具与新增文档完整性
 ```
 
-Android 宿主 `conformance/ConformanceRunner.java` 会把 `core/*.java` 真实编译（`--release 8`）并跑**同一张**用例表。
+Android 宿主 `conformance/ConformanceRunner.java` 会把 `core/*.java` 真实编译（`--release 8`）并跑**同一张**用例表；
+v1.1.0 P0 新增 `conformance/IntegrityRunner.java` 跑 **I 套件**（摘要固定 / pinned 验签 / 审计链）。
+
+M / P / A 套件（MCP 桥接、摘要固定、审计链）由参考内核的 `bun test` 运行：
+`src/lib/axp/__tests__/` 下的 `mcp-bridge` / `digest` / `audit-chain` 测试。
 
 ## 工具链
 

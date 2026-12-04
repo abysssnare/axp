@@ -97,7 +97,7 @@ const validateBy = (v, schema) => schemaErrors(v, schema, schema);
 await check('S01', () => {
   const all = files(SPEC);
   const md = all.filter(f => f.endsWith('.md'));
-  for (let i = 1; i <= 21; i++) {
+  for (let i = 1; i <= 23; i++) {
     const n = String(i).padStart(2, '0');
     assert(all.some(f => f.startsWith(n + '-') && (f.endsWith('.md') || f.endsWith('.json'))),
       'missing spec/' + n + '-*');
