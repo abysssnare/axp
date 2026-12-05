@@ -186,7 +186,8 @@ jobs:
             'src/lib/axp/bus.ts','src/lib/axp/registry-client.ts','src/lib/axp/bridge-lifecycle.ts','src/lib/axp/memory-export.ts','src/lib/axp/permissions.ts',
             'src/lib/axp/__tests__/bus.test.ts','src/lib/axp/__tests__/registry-client.test.ts','src/lib/axp/__tests__/bridge-lifecycle.test.ts','src/lib/axp/__tests__/memory-export.test.ts','src/lib/axp/__tests__/permissions.test.ts',
             'axp-spec/axp/spec/29-durable-bus-audit.md','axp-spec/axp/spec/30-registry-client.md','axp-spec/axp/spec/31-bridge-lifecycle-memory.md',
-            'src/app/api/discover/route.ts','src/app/api/registry/route.ts','src/app/api/audit/route.ts','src/app/api/bridge/route.ts'];
+            'src/app/api/discover/route.ts','src/app/api/registry/route.ts','src/app/api/audit/route.ts','src/app/api/bridge/route.ts',
+            'src/app/api/plugins/route.ts','src/app/api/memory/route.ts','src/app/api/package/route.ts'];
           const miss=must.filter(f=>!fs.existsSync(f));
           if(miss.length){console.error('missing files: '+miss.join(', '));process.exit(1);}
           const types=fs.readFileSync('src/lib/axp/types.ts','utf8');
