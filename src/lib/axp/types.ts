@@ -395,3 +395,76 @@ export const P1_ERROR_CODES = [
 ] as const
 
 export type P1ErrorCode = (typeof P1_ERROR_CODES)[number]
+
+/* ------------------------------------------------------------------ */
+/* 15. AXP v2.0 内核改造：持久化总线 / Registry 客户端 / 桥接生命周期 /    */
+/*     记忆导出与跨端同步（P1-3 扩展）                                    */
+/*     规范依据：spec/29（持久化总线与审计留存）、spec/30（Registry 客户端）、*/
+/*     spec/31（桥接生命周期与记忆同步）；错误码见 spec/19-error-codes §11 */
+/* ------------------------------------------------------------------ */
+
+/** 订阅匹配类型（spec/29 §2）：精确 / 前缀 / 全集 */
+export type SubscriptionKind = 'exact' | 'prefix' | 'all'
+
+/** 持久化总线订阅声明（spec/29 §2） */
+export interface BusSubscription {
+  /** 订阅 id（宿主内唯一） */
+  id: string
+  /** 订阅者：插件 id 或 "host" */
+  subscriber: string
+  /** 主题模式：精确主题 / 以 "*" 结尾的前缀 / 单独 "*" 表示全集 */
+  pattern: string
+  /** 匹配类型（由 pattern 推导） */
+  kind: SubscriptionKind
+  /** 是否要求投递前落盘 */
+  durable: boolean
+}
+
+/** 宿主导出的记忆条目（spec/31 §5）：离线、可加密、可跨端同步的最小单元 */
+export interface MemoryEntry {
+  /** 所属命名空间（插件 id / 四段式能力域） */
+  ns: string
+  key: string
+  value: unknown
+  tags: string[]
+  /** 重要度 0–100，用于按需召回排序 */
+  importance: number
+  /** 是否固定（同步时优先保留） */
+  pinned: boolean
+  /** 单调修订号，用于跨端冲突判定 */
+  rev: number
+  updatedAt: string
+}
+
+/** Registry 远程索引（spec/30 §1）：签名策展后由宿主拉取 */
+export interface RegistryIndex {
+  indexVersion: string
+  axpVersion: string
+  generatedAt: string
+  entries: {
+    id: string
+    version: string
+    publisher: string
+    digest: string
+    verified: boolean
+    reputation: number
+    axpVersion: string
+  }[]
+  /** 索引发布者签名；缺失即视为未验签 */
+  signature?: { publisher: string; alg: string; value: string }
+}
+
+/** v2.0 P1-3 扩展新增错误码（详见 spec/19-error-codes.md §11） */
+export const P2_ERROR_CODES = [
+  'BUS_SUBSCRIPTION_DENIED',
+  'BUS_BACKPRESSURE_DROPPED',
+  'BUS_PERSIST_FAILED',
+  'REGISTRY_INDEX_UNVERIFIED',
+  'BRIDGE_RECONNECT_EXHAUSTED',
+  'BRIDGE_PENDING_INPUT_TIMEOUT',
+  'MEMORY_EXPORT_INVALID',
+  'MEMORY_SYNC_CONFLICT',
+  'POLICY_HOOK_UNAVAILABLE',
+] as const
+
+export type P2ErrorCode = (typeof P2_ERROR_CODES)[number]

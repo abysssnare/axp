@@ -97,7 +97,7 @@ const validateBy = (v, schema) => schemaErrors(v, schema, schema);
 await check('S01', () => {
   const all = files(SPEC);
   const md = all.filter(f => f.endsWith('.md'));
-  for (let i = 1; i <= 28; i++) {
+  for (let i = 1; i <= 31; i++) {
     const n = String(i).padStart(2, '0');
     assert(all.some(f => f.startsWith(n + '-') && (f.endsWith('.md') || f.endsWith('.json'))),
       'missing spec/' + n + '-*');
@@ -259,7 +259,7 @@ await check('S10', () => {
   const fromTypes = [...block[1].matchAll(/'([A-Z][A-Z0-9_]+)'/g)].map(m => m[1]).sort();
   assert(fromTypes.length > 0, 'P1_ERROR_CODES is empty');
   const doc = rd(path.join(SPEC, '19-error-codes.md'));
-  const sec10 = doc.split('## 10.')[1] || '';
+  const sec10 = (doc.split('## 10.')[1] || '').split('## 11.')[0];
   assert(sec10, '19-error-codes.md §10 missing');
   const fromDoc = [...sec10.matchAll(/^\| `([A-Z][A-Z0-9_]+)` \|/gm)].map(m => m[1]).sort();
   const onlyTypes = fromTypes.filter(c => !fromDoc.includes(c));
@@ -286,6 +286,72 @@ await check('S11', () => {
     assert(!miss.length, f + ' missing tokens: ' + miss.join(','));
   }
   return Object.keys(need).length + ' v2.0 chapters present and consistent';
+});
+
+/* ---------- S12 v2.0 内核改造章节（29–31）存在且口径一致 ---------- */
+await check('S12', () => {
+  const need = {
+    '29-durable-bus-audit.md': ['durable', 'backpressure', 'last-value', 'axp:audit:', 'AUDIT_RETENTION', 'BUS_PERSIST_FAILED'],
+    '30-registry-client.md': ['plugin/discover', 'REGISTRY_INDEX_UNVERIFIED', 'pseudo-plugin', 'signature', 'digest'],
+    '31-bridge-lifecycle-memory.md': ['pendingInput', 'BRIDGE_RECONNECT_EXHAUSTED', 'BRIDGE_PENDING_INPUT_TIMEOUT', 'axp-memory/1.0', 'pinned-wins'],
+  };
+  for (const [f, keys] of Object.entries(need)) {
+    const p = path.join(SPEC, f);
+    assert(fs.existsSync(p), 'missing spec/' + f);
+    const t = rd(p);
+    const miss = keys.filter(k => !t.includes(k));
+    assert(!miss.length, f + ' missing tokens: ' + miss.join(','));
+  }
+  return Object.keys(need).length + ' kernel-change chapters present';
+});
+
+/* ---------- S13 P2 错误码与 19 §11 表一致 ---------- */
+await check('S13', () => {
+  const types = rd(path.join(DELIVERY, 'src/lib/axp/types.ts'));
+  const block = types.match(/P2_ERROR_CODES\s*=\s*\[([\s\S]*?)\]/);
+  assert(block, 'P2_ERROR_CODES not found in src/lib/axp/types.ts');
+  const fromTypes = [...block[1].matchAll(/'([A-Z][A-Z0-9_]+)'/g)].map(m => m[1]).sort();
+  assert(fromTypes.length > 0, 'P2_ERROR_CODES is empty');
+  const doc = rd(path.join(SPEC, '19-error-codes.md'));
+  const sec11 = doc.split('## 11.')[1] || '';
+  assert(sec11, '19-error-codes.md §11 missing');
+  const fromDoc = [...sec11.matchAll(/^\| `([A-Z][A-Z0-9_]+)` \|/gm)].map(m => m[1]).sort();
+  const onlyTypes = fromTypes.filter(c => !fromDoc.includes(c));
+  const onlyDoc = fromDoc.filter(c => !fromTypes.includes(c));
+  assert(!onlyTypes.length && !onlyDoc.length,
+    'P2 codes mismatch: only-in-types=' + onlyTypes + ' only-in-doc=' + onlyDoc);
+  return fromTypes.length + ' P2 codes aligned (types.ts <-> 19 sec11)';
+});
+
+/* ---------- S14 宿主一致性章节登记 B/R/K/L/G 套件 ---------- */
+await check('S14', () => {
+  const doc = rd(path.join(SPEC, '12-host-conformance.md'));
+  for (const s of ['B 套件', 'R 套件', 'K 套件', 'L 套件', 'G 套件']) {
+    assert(doc.includes(s), '12-host-conformance.md missing suite: ' + s);
+  }
+  const tests = ['bus', 'registry-client', 'bridge-lifecycle', 'memory-export', 'permissions'];
+  for (const t of tests) {
+    assert(fs.existsSync(path.join(DELIVERY, 'src/lib/axp/__tests__', t + '.test.ts')),
+      'missing test file: ' + t + '.test.ts');
+  }
+  return '5 kernel-change suites indexed';
+});
+
+/* ---------- S15 章内引用的 P2 错误码均已登记于 §11 ---------- */
+await check('S15', () => {
+  const doc = rd(path.join(SPEC, '19-error-codes.md'));
+  const sec11 = doc.split('## 11.')[1] || '';
+  const fromDoc = new Set([...sec11.matchAll(/^\| `([A-Z][A-Z0-9_]+)` \|/gm)].map(m => m[1]));
+  const chapters = ['29-durable-bus-audit.md', '30-registry-client.md', '31-bridge-lifecycle-memory.md'];
+  const referenced = [];
+  for (const f of chapters) {
+    const t = rd(path.join(SPEC, f));
+    for (const m of t.matchAll(/`([A-Z][A-Z0-9_]+)`/g)) referenced.push(m[1]);
+  }
+  const codes = [...new Set(referenced)].filter(c => c.startsWith('BUS_') || c.startsWith('REGISTRY_') || c.startsWith('BRIDGE_') || c.startsWith('MEMORY_') || c.startsWith('POLICY_'));
+  const unregistered = codes.filter(c => !fromDoc.has(c));
+  assert(!unregistered.length, 'codes referenced but not registered in §11: ' + unregistered.join(','));
+  return codes.length + ' referenced codes all registered';
 });
 
 const passed = results.filter(r => r.ok).length;

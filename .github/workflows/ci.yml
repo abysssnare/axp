@@ -28,7 +28,7 @@ jobs:
         run: bun run lint
 
   kernel-test:
-    name: 参考内核 · 桥接 / 完整性 / 传输 / 发现 / 命名空间（M · P · A · T · D · N）
+    name: 参考内核 · 桥接 / 完整性 / 传输 / 发现 / 命名空间 / 总线 / Registry / 桥接生命周期 / 记忆（M · P · A · T · D · N · B · R · K · L · G）
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -41,9 +41,9 @@ jobs:
           bun-version: latest
 
       - name: TypeScript 编译（P0 + P1 内核模块）
-        run: bun build src/lib/axp/mcp-bridge.ts src/lib/axp/digest.ts src/lib/axp/audit-chain.ts src/lib/axp/transport.ts src/lib/axp/discover.ts src/lib/axp/namespace.ts --outdir /tmp/axp-kernel
+        run: bun build src/lib/axp/mcp-bridge.ts src/lib/axp/digest.ts src/lib/axp/audit-chain.ts src/lib/axp/transport.ts src/lib/axp/discover.ts src/lib/axp/namespace.ts src/lib/axp/bus.ts src/lib/axp/registry-client.ts src/lib/axp/bridge-lifecycle.ts src/lib/axp/memory-export.ts src/lib/axp/permissions.ts --outdir /tmp/axp-kernel
 
-      - name: 内核一致性套件 M/P/A/T/D/N（59 条）
+      - name: 内核一致性套件 M/P/A/T/D/N/B/R/K/L/G（96 条）
         run: bun test src/lib/axp/__tests__
 
   axp-spec:
@@ -81,7 +81,7 @@ jobs:
       - name: 分发/安装/Agent/UI 一致性 C01–C26
         run: node axp-spec/axp/tools/conformance.mjs --json
 
-      - name: 规范静态一致性 S01–S11
+      - name: 规范静态一致性 S01–S15
         run: node axp-spec/axp/tools/spec-lint.mjs --json
 
       - name: pack 烟雾测试（临时副本，避免 seal 落盘改写夹具）
@@ -161,7 +161,7 @@ jobs:
             "$PWD/axp-spec/axp/test/fixtures" "$PWD/axp-android-host"
 
   axp-v2-spec:
-    name: AXP v2.0 演进 · 交付完整性与错误码一致性
+    name: AXP v2.0 内核改造 · 交付完整性与错误码一致性（29–31）
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -182,16 +182,25 @@ jobs:
             'src/lib/axp/__tests__/transport.test.ts','src/lib/axp/__tests__/discover.test.ts','src/lib/axp/__tests__/namespace.test.ts',
             'axp-spec/axp/spec/24-transport-binding.md','axp-spec/axp/spec/25-signing-distribution.md',
             'axp-spec/axp/spec/26-discovery-registry.md','axp-spec/axp/spec/27-context-budget-namespace.md',
-            'axp-spec/axp/spec/28-envelope-bus-memory-v2.md'];
+            'axp-spec/axp/spec/28-envelope-bus-memory-v2.md',
+            'src/lib/axp/bus.ts','src/lib/axp/registry-client.ts','src/lib/axp/bridge-lifecycle.ts','src/lib/axp/memory-export.ts','src/lib/axp/permissions.ts',
+            'src/lib/axp/__tests__/bus.test.ts','src/lib/axp/__tests__/registry-client.test.ts','src/lib/axp/__tests__/bridge-lifecycle.test.ts','src/lib/axp/__tests__/memory-export.test.ts','src/lib/axp/__tests__/permissions.test.ts',
+            'axp-spec/axp/spec/29-durable-bus-audit.md','axp-spec/axp/spec/30-registry-client.md','axp-spec/axp/spec/31-bridge-lifecycle-memory.md'];
           const miss=must.filter(f=>!fs.existsSync(f));
           if(miss.length){console.error('missing files: '+miss.join(', '));process.exit(1);}
           const types=fs.readFileSync('src/lib/axp/types.ts','utf8');
           const blk=types.match(/P1_ERROR_CODES\s*=\s*\[([\s\S]*?)\]/);
           const fromTypes=[...blk[1].matchAll(/'([A-Z][A-Z0-9_]+)'/g)].map(m=>m[1]).sort();
-          const doc=(fs.readFileSync('axp-spec/axp/spec/19-error-codes.md','utf8').split('## 10.')[1]||'');
+          const doc=(fs.readFileSync('axp-spec/axp/spec/19-error-codes.md','utf8').split('## 10.')[1]||'').split('## 11.')[0];
           const fromDoc=[...doc.matchAll(/^\| `([A-Z][A-Z0-9_]+)` \|/gm)].map(m=>m[1]).sort();
           if(JSON.stringify(fromTypes)!==JSON.stringify(fromDoc)){console.error('P1 codes mismatch:',fromTypes,fromDoc);process.exit(1);}
-          console.log('v2.0 delivery complete: '+must.length+' files, '+fromTypes.length+' P1 codes aligned');
+          const blk2=types.match(/P2_ERROR_CODES\s*=\s*\[([\s\S]*?)\]/);
+          if(!blk2){console.error('P2_ERROR_CODES not found');process.exit(1);}
+          const fromTypes2=[...blk2[1].matchAll(/'([A-Z][A-Z0-9_]+)'/g)].map(m=>m[1]).sort();
+          const doc2=(fs.readFileSync('axp-spec/axp/spec/19-error-codes.md','utf8').split('## 11.')[1]||'');
+          const fromDoc2=[...doc2.matchAll(/^\| `([A-Z][A-Z0-9_]+)` \|/gm)].map(m=>m[1]).sort();
+          if(JSON.stringify(fromTypes2)!==JSON.stringify(fromDoc2)){console.error('P2 codes mismatch:',fromTypes2,fromDoc2);process.exit(1);}
+          console.log('v2.0 delivery complete: '+must.length+' files, '+fromTypes.length+' P1 + '+fromTypes2.length+' P2 codes aligned');
           NODE
 
   docs-links:
