@@ -43,6 +43,16 @@ jobs:
       - name: TypeScript 编译（P0 + P1 内核模块）
         run: bun build src/lib/axp/mcp-bridge.ts src/lib/axp/digest.ts src/lib/axp/audit-chain.ts src/lib/axp/transport.ts src/lib/axp/discover.ts src/lib/axp/namespace.ts src/lib/axp/bus.ts src/lib/axp/registry-client.ts src/lib/axp/bridge-lifecycle.ts src/lib/axp/memory-export.ts src/lib/axp/permissions.ts --outdir /tmp/axp-kernel
 
+      - name: 站点 API 路由编译（Next 路由层 · bun build）
+        run: |
+          bun build $(find src/app/api -name route.ts) \
+            --outdir /tmp/site-routes \
+            --external next --external next/server \
+            --external @prisma/client --external archiver
+
+      - name: 站点 API 路由面断言
+        run: node axp-spec/scripts/site-routes-check.mjs
+
       - name: 内核一致性套件 M/P/A/T/D/N/B/R/K/L/G（96 条）
         run: bun test src/lib/axp/__tests__
 
