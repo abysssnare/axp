@@ -152,3 +152,39 @@
 
 > §9 的码由 M 套件（M01–M20）、P 套件（P01–P06）、A 套件（A01–A05）与 I 套件（I01–I08）
 > 覆盖；参考内核实现见 `src/lib/axp/mcp-bridge.ts`、`digest.ts`、`audit-chain.ts`。
+
+## 10. 传输 / 发现 / 命名空间 / 上下文预算（24 · 26 · 27）
+
+| Code | 含义 | 处理 | 依据 |
+|---|---|---|---|
+| `NAMESPACE_INVALID` | 能力全限定名不符合四段式 | 拒绝登记 | 27 §1 |
+| `CONTEXT_BUDGET_EXCEEDED` | 上下文预算超限且 `onDemand=false` | 整批拒绝 | 27 §2 |
+| `OUTBOX_ATTEMPTS_EXCEEDED` | outbox 条目重放次数超限 | 丢弃并记审计 | 24 §3.3 |
+| `UNSUPPORTED_PROTOCOL_VERSION` | `plugin/discover` 请求版本不受支持 | 拒绝并回退 | 26 §1 |
+| `TRANSPORT_BINDING_UNSUPPORTED` | 传输绑定不在四种之内 | 拒绝 | 24 §1 |
+| `REGISTRY_NOT_VERIFIED` | Registry 条目未验签 | 过滤排除 | 26 §3 |
+| `REGISTRY_REPUTATION_TOO_LOW` | 信誉分低于阈值 | 过滤排除 | 26 §3 |
+| `REGISTRY_VERSION_MISMATCH` | AXP 版本不匹配 | 过滤排除 | 26 §3 |
+
+> §10 的码由 T 套件（T01–T10）、D 套件（D01–D09）、N 套件（N01–N09）覆盖；
+> 参考内核实现见 `src/lib/axp/transport.ts`、`discover.ts`、`namespace.ts`；
+> 这 8 个码与 `types.ts` 的 `P1_ERROR_CODES` 一一对应，由 S10 断言集合一致。
+
+## 11. 持久化总线 / Registry 客户端 / 桥接生命周期 / 记忆同步（29 · 30 · 31）
+
+| code | 触发 | 宿主动作 | 定义 |
+|---|---|---|---|
+| `BUS_SUBSCRIPTION_DENIED` | 插件订阅未在 `subscribes[]` 声明的 `axp:*` 主题或全集 `*` | 拒绝订阅 | 29 §2 |
+| `BUS_BACKPRESSURE_DROPPED` | 订阅者队列超 `MAX_SUBSCRIBER_QUEUE` | 丢弃最旧并计数 | 29 §4 |
+| `BUS_PERSIST_FAILED` | durable 发布未确证落盘 | 拒绝本次发布（fail-closed） | 29 §1 |
+| `REGISTRY_INDEX_UNVERIFIED` | 远程索引无签名或发布者不在信任集 | 拒绝采信索引条目 | 30 §1 |
+| `BRIDGE_RECONNECT_EXHAUSTED` | 桥接重连次数耗尽 | 断桥并落审计 | 31 §2 |
+| `BRIDGE_PENDING_INPUT_TIMEOUT` | MRTR 挂起超时 | 清挂起标记并降级 | 31 §3 |
+| `MEMORY_EXPORT_INVALID` | 记忆文档格式或条目非法 | 拒绝导入 | 31 §5 |
+| `MEMORY_SYNC_CONFLICT` | 跨端同步同 rev 异值 | 保留双方并记录冲突 | 31 §6 |
+| `POLICY_HOOK_UNAVAILABLE` | 外部策略钩子不可用 | 拒绝该次敏感调用 | 29 §6 |
+
+> §11 的码由 B 套件（B01–B09）、R 套件（R01–R08）、K 套件（K01–K07）、L 套件（L01–L07）、
+> G 套件（G01–G06）覆盖；参考内核实现见 `src/lib/axp/bus.ts`、`registry-client.ts`、
+> `bridge-lifecycle.ts`、`memory-export.ts`、`permissions.ts`；
+> 这 9 个码与 `types.ts` 的 `P2_ERROR_CODES` 一一对应，由 S13 断言集合一致。
