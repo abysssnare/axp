@@ -32,10 +32,18 @@ export function verifyRegistryIndex(
   return { ok: true, publisher: sig.publisher }
 }
 
+/** Registry 拉取选项（spec/30 §1） */
+export interface PullOptions {
+  trustedPublishers?: string[]
+  verifiedOnly?: boolean
+  minReputation?: number
+  axpVersion?: string
+}
+
 /** 拉取远程索引：先验签，再按 已验签 / 信誉 / AXP 版本 策展（spec/30 §1） */
 export function pullIndex(
   index: RegistryIndex,
-  opts: { trustedPublishers?: string[]; verifiedOnly?: boolean; minReputation?: number; axpVersion?: string } = {},
+  opts: PullOptions = {},
 ): { ok: true; entries: RegistryEntry[]; rejected: { id: string; code: string }[] } | { ok: false; code: string; detail: string } {
   const v = verifyRegistryIndex(index, { trustedPublishers: opts.trustedPublishers })
   if (!v.ok) return v
