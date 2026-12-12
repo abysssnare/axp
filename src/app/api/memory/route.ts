@@ -3,6 +3,15 @@ import { recallMemory, sweepMemory, writeMemory } from '@/lib/axp/memory-plugin'
 import { getPlugin } from '@/lib/axp/registry'
 import { publish } from '@/lib/axp/event-bus'
 import { EVENT_TOPICS } from '@/lib/axp/types'
+import type { MemoryEntry } from '@/lib/axp/types'
+import {
+  MEMORY_EXPORT_FORMAT,
+  exportMemory,
+  importMemory,
+  mergeSync,
+  type SyncStrategy,
+} from '@/lib/axp/memory-export'
+import { db } from '@/lib/db'
 
 export const dynamic = 'force-dynamic'
 
@@ -10,8 +19,43 @@ export const dynamic = 'force-dynamic'
  * GET /api/memory?q=&tag=&scope=&limit= — 召回记忆
  * 通过记忆插件（axp.core.memory）的 agent.memory 扩展点提供服务。
  */
+/** 数据库行 → 记忆条目：rev 由末次访问时间与访问次数合成，用于跨端冲突判定（spec/31 §6） */
+function toEntry(r: {
+  scope: string
+  key: string
+  content: string
+  tags: string
+  importance: number
+  pinned: boolean
+  accessCount: number
+  lastAccessedAt: Date
+}): MemoryEntry {
+  let tags: string[] = []
+  try {
+    const parsed: unknown = JSON.parse(r.tags)
+    if (Array.isArray(parsed)) tags = parsed.map(String)
+  } catch {
+    tags = []
+  }
+  return {
+    ns: r.scope,
+    key: r.key,
+    value: r.content,
+    tags,
+    importance: r.importance * 20,
+    pinned: r.pinned,
+    rev: Math.floor(new Date(r.lastAccessedAt).getTime() / 1000) + r.accessCount,
+    updatedAt: new Date(r.lastAccessedAt).toISOString(),
+  }
+}
+
 export async function GET(req: Request) {
   const sp = new URL(req.url).searchParams
+  // GET /api/memory?op=export — 导出当前记忆快照（spec/31 §5）
+  if (sp.get('op') === 'export') {
+    const rows = await db.memoryEntry.findMany({ orderBy: { lastAccessedAt: 'asc' } })
+    return NextResponse.json(exportMemory(rows.map((r) => toEntry(r))))
+  }
   const memories = await recallMemory({
     q: sp.get('q') ?? undefined,
     tag: sp.get('tag') ?? undefined,
@@ -25,6 +69,10 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   try {
     const body = (await req.json()) as {
+      op?: 'import' | 'sync'
+      doc?: unknown
+      strategy?: SyncStrategy
+      apply?: boolean
       key?: string
       content?: string
       tags?: string[]
@@ -32,6 +80,36 @@ export async function POST(req: Request) {
       pinned?: boolean
       scope?: string
     }
+
+    // POST /api/memory {op:'import'|'sync'} — 导入与跨端同步（spec/31 §5–§6）
+    if (body.op === 'import' || body.op === 'sync') {
+      const parsed = importMemory(body.doc)
+      if (!parsed.ok) {
+        return NextResponse.json(
+          { error: { code: parsed.code, message: parsed.detail } },
+          { status: 400 },
+        )
+      }
+      const rows = await db.memoryEntry.findMany()
+      const local = rows.map((r) => toEntry(r))
+      const result = mergeSync(local, parsed.entries, body.strategy ?? 'lww')
+      let applied = 0
+      if (body.apply) {
+        for (const e of result.merged) {
+          await writeMemory({
+            key: e.key,
+            content: typeof e.value === 'string' ? e.value : JSON.stringify(e.value),
+            tags: e.tags,
+            importance: Math.max(1, Math.min(5, Math.round(e.importance / 20))),
+            pinned: e.pinned,
+            scope: e.ns,
+          })
+          applied += 1
+        }
+      }
+      return NextResponse.json({ format: MEMORY_EXPORT_FORMAT, ...result, applied })
+    }
+
     if (!body.key?.trim() || !body.content?.trim()) {
       return NextResponse.json(
         { error: { code: 'EBADREQ', message: 'key 与 content 为必填项' } },

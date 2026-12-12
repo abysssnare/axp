@@ -108,3 +108,31 @@ C01–C26 验证**运行时行为**，I01–I10（21 §11）验证**第三方 Ap
 | I 套件（I01–I08） | `axp-android-host/conformance`（Java core） | Android core 的摘要固定、pinned 验签、吊销、审计链落盘 |
 
 这四套与 C / S 套件在 CI 并列执行：M/P/A 由 `bun test` 运行，I 由 `IntegrityRunner` 运行。
+
+## 7. v2.0 演进新增：传输绑定 / 发现 / 命名空间套件（T / D / N）
+
+P1 演进（规范 24–28）新增三套参考内核断言，与 M/P/A 同由 `bun test` 运行：
+
+| 套件 | 位置 | 覆盖 |
+|---|---|---|
+| T 套件（T01–T10） | 参考内核 `src/lib/axp/__tests__/transport.test.ts` | 四种绑定与能力矩阵、非法绑定、幂等键、outbox 入队/重放/丢弃、落盘往返（24 §12） |
+| D 套件（D01–D09） | 参考内核 `src/lib/axp/__tests__/discover.test.ts` | `plugin/discover`、缓存有效期、Registry 验签/信誉/版本策展与确定性排序（26 §14） |
+| N 套件（N01–N09） | 参考内核 `src/lib/axp/__tests__/namespace.test.ts` | 四段式命名空间、上下文预算自洽与装载确定性（27 跨章约束） |
+
+静态断言同步扩展到 **S01–S15**：S10 校验 `P1_ERROR_CODES` 与 `19-error-codes.md` §10 表一致，
+S11 校验 v2.0 新增章节（24–28）存在且与 `plugin/discover` / 传输绑定 / 命名空间口径一致。
+
+## 8. v2.0 内核改造新增：总线 / Registry 客户端 / 桥接生命周期 / 记忆同步（B / R / K / L / G）
+
+P1-3 演进（规范 29–31）新增五套参考内核断言，与 M/P/A/T/D/N 同由 `bun test` 运行：
+
+| 套件 | 位置 | 覆盖 |
+|---|---|---|
+| B 套件（B01–B09） | 参考内核 `src/lib/axp/__tests__/bus.test.ts` | 订阅类型、发布/订阅权、durable fail-closed、背压、重放与 last-value、审计留存裁剪（29） |
+| R 套件（R01–R08） | 参考内核 `src/lib/axp/__tests__/registry-client.test.ts` | 索引验签与策展、摘要固定变更分类、MCP 伪插件（30） |
+| K 套件（K01–K07） | 参考内核 `src/lib/axp/__tests__/bridge-lifecycle.test.ts` | 失败迁移、指数退避重连、MRTR 挂起、卸载清理（31 §1–§4） |
+| L 套件（L01–L07） | 参考内核 `src/lib/axp/__tests__/memory-export.test.ts` | 导出/导入、同步冲突、不可信净化、可解释召回（31 §5–§8） |
+| G 套件（G01–G06） | 参考内核 `src/lib/axp/__tests__/permissions.test.ts` | MCP 注解→权限映射、裁决可复现、策略钩子（29 §6、30 §4） |
+
+静态断言同步扩展到 **S01–S15**：S12 校验 29–31 章节存在且口径一致，S13 校验 `P2_ERROR_CODES` 与 §11 表一致，
+S14 校验本文件登记 B/R/K/L/G 套件与对应测试文件，S15 校验章内引用的码均已登记于 §11。

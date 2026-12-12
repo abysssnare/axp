@@ -227,7 +227,79 @@ const MEMORY_MANIFEST = {
 /* 打包                                                                 */
 /* ------------------------------------------------------------------ */
 
-export async function GET() {
+/** Kotlin 宿主骨架（/api/package?include=kotlin-host 生成） */
+const KOTLIN_HOST_SKELETON = `// AXP Kotlin 宿主骨架 —— 由 /api/package 生成，规范 §12 · §23 · §29
+package com.axp.host
+
+import java.security.MessageDigest
+
+/** 清单摘要固定基线：publisher + digest 双绑定，防 rug pull（spec/23 §2） */
+data class Baseline(
+    val id: String,
+    val version: String,
+    val publisher: String,
+    val digest: String,
+)
+
+/** 设备端追加写审计链（spec/29 §6）：keyed hash，防篡改可验 */
+class AuditChain(private val deviceKey: String) {
+    private var head = "GENESIS"
+    private val records = mutableListOf<String>()
+
+    fun append(event: String): String {
+        head = sha256(head + "|" + event + "|" + deviceKey)
+        records.add(event + " " + head)
+        return head
+    }
+
+    fun head(): String = head
+    fun size(): Int = records.size
+}
+
+object AxpHost {
+    const val AXP_PROTOCOL_VERSION = "2.0"
+
+    private val baselines = mutableMapOf<String, Baseline>()
+    private var chain: AuditChain? = null
+
+    fun pin(baseline: Baseline) { baselines[baseline.id] = baseline }
+
+    /** 激活前复验：publisher 变更或摘要漂移即拒绝（INSTALL_DIGEST_MISMATCH） */
+    fun verify(id: String, publisher: String, digest: String): Boolean {
+        val b = baselines[id] ?: return false
+        if (b.publisher != publisher) return false
+        return b.digest == digest
+    }
+
+    fun openAudit(deviceKey: String) { chain = AuditChain(deviceKey) }
+
+    private fun sha256(text: String): String {
+        val md = MessageDigest.getInstance("SHA-256")
+        return md.digest(text.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
+    }
+}
+`
+
+/** MCP 桥接模块说明（/api/package?include=mcp-bridge 生成） */
+const MCP_BRIDGE_README = `# MCP 桥接模块
+
+由 \`/api/package?include=mcp-bridge\` 生成，落地 spec/22（版本协商 · MRTR 重放 · token 透传拦截）。
+
+- \`mcp-bridge.ts\` —— 桥接编排：能力协商、握手、请求改写与响应校验
+- \`bus.ts\` —— 持久化总线：订阅队列上限、死信与背压（spec/29）
+- \`registry-client.ts\` —— Registry 拉取策展：验签 → 信誉 → AXP 版本（spec/30）
+
+装载顺序建议：先 \`bus.ts\`，再 \`registry-client.ts\`，最后 \`mcp-bridge.ts\`。
+`
+
+export async function GET(req: Request) {
+  const include = new Set(
+    (new URL(req.url).searchParams.get('include') ?? '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean),
+  )
+  const want = (k: string) => include.has(k) || include.has('all')
   const root = `axp-sdk-${SPEC_META.version}`
   const dir = join(process.cwd(), 'src/lib/axp')
 
@@ -256,6 +328,16 @@ export async function GET() {
   add('plugins/axp.core.memory/recall-stub.js', MEMORY_PLUGIN_ENTRY)
   add('template/axp.plugin.json', TEMPLATE_MANIFEST)
   add('template/index.ts', TEMPLATE_ENTRY)
+
+  if (want('mcp-bridge')) {
+    addFile('mcp-bridge.ts', 'bridge/mcp-bridge.ts')
+    addFile('bus.ts', 'bridge/bus.ts')
+    addFile('registry-client.ts', 'bridge/registry-client.ts')
+    add('bridge/README.md', MCP_BRIDGE_README)
+  }
+  if (want('kotlin-host')) {
+    add('host/kotlin/AxpHost.kt', KOTLIN_HOST_SKELETON)
+  }
 
   void archive.finalize()
 

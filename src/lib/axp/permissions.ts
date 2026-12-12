@@ -4,6 +4,8 @@
  */
 
 import { PERMISSIONS, type Permission, type PermissionDecision } from './types'
+import type { McpToolAnnotations } from './mcp-bridge'
+import { canonicalize, sha256Hex } from './digest'
 
 /** 静态校验清单中的权限声明是否合法 */
 export function validatePermissions(declared: string[]): {
@@ -53,4 +55,85 @@ export const PERMISSION_DESCRIPTIONS: Record<Permission, string> = {
   'store:local': '持久化私有键值数据',
   'secret:read': '读取作用域密钥',
   'spawn:worker': '派生隔离子任务',
+}
+
+/* ------------------------------------------------------------------ */
+/* 16. MCP 工具注解映射 / 可复现裁决 / 外部策略钩子（P1-3 扩展）           */
+/*     规范依据：spec/22 表 6、spec/30 §4、spec/29 §6                     */
+/* ------------------------------------------------------------------ */
+
+/** MCP 工具注解 → 权限项与三态裁决（spec/22 表 6）：只读放行，destructive / 远端加固 */
+export function decideMcpTool(
+  annotations: McpToolAnnotations = {},
+  opts: { remote?: boolean } = {},
+): { permissions: Permission[]; gated: boolean; remote: boolean } {
+  const remote = opts.remote ?? false
+  const destructive = annotations.destructiveHint === true || annotations.readOnlyHint === false
+  const permissions: Permission[] = ['tool:invoke']
+  if (remote) permissions.push('net:fetch')
+  return { permissions, gated: destructive, remote }
+}
+
+export interface DecisionRecord {
+  /** 清单摘要（防 TOCTOU） */
+  digest: string
+  /** 策略链版本 */
+  policyVersion: string
+  /** 授权集合快照 */
+  grants: Permission[]
+  /** 请求上下文的规范化摘要 */
+  context: string
+  /** 裁决结果 */
+  decision: PermissionDecision
+}
+
+/** 记录一次 gated 裁决：输入规范化摘要 + 三态结果，保证可复现（spec/30 §4） */
+export function recordDecision(input: {
+  digest: string
+  policyVersion: string
+  grants: Permission[]
+  context?: Record<string, unknown>
+  required: Permission
+  policyChain?: PermissionDecision[]
+}): DecisionRecord {
+  const context = sha256Hex(canonicalize(input.context ?? null))
+  const decision = decide(input.grants, input.required, input.policyChain)
+  return {
+    digest: input.digest,
+    policyVersion: input.policyVersion,
+    grants: input.grants.slice(),
+    context,
+    decision,
+  }
+}
+
+/** 重放裁决：同一（摘要 / 策略版本 / 授权集 / 上下文）必得同一结果（spec/30 §4） */
+export function replayDecision(
+  record: DecisionRecord,
+  required: Permission,
+  policyChain?: PermissionDecision[],
+): { reproducible: boolean; decision: PermissionDecision } {
+  const decision = decide(record.grants, required, policyChain)
+  return { reproducible: decision === record.decision, decision }
+}
+
+export interface PolicyHook {
+  name: string
+  available: boolean
+  decide: () => PermissionDecision
+}
+
+/** 策略链执行（spec/29 §6）：可用钩子按序；deny / ask 短路；缺钩子即拒绝该次调用 */
+export function runPolicyChain(hooks: PolicyHook[]):
+  | { decision: PermissionDecision; trace: { hook: string; decision: PermissionDecision }[] }
+  | { code: 'POLICY_HOOK_UNAVAILABLE'; detail: string } {
+  const trace: { hook: string; decision: PermissionDecision }[] = []
+  for (const h of hooks) {
+    if (!h.available) return { code: 'POLICY_HOOK_UNAVAILABLE', detail: h.name }
+    const d = h.decide()
+    trace.push({ hook: h.name, decision: d })
+    if (d === 'deny') return { decision: 'deny', trace }
+    if (d === 'ask') return { decision: 'ask', trace }
+  }
+  return { decision: 'grant', trace }
 }

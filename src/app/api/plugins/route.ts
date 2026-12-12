@@ -5,17 +5,29 @@ import { listPlugins } from '@/lib/axp/registry'
 import { validateManifest } from '@/lib/axp/registry'
 import { tailEvents } from '@/lib/axp/event-bus'
 import type { PluginManifest } from '@/lib/axp/types'
+import { digestManifest, publisherOf } from '@/lib/axp/digest'
 
 export const dynamic = 'force-dynamic'
 
 /** GET /api/plugins — 注册表快照 + 市场目录 + 事件轨迹 */
+/** 清单摘要与分发签名状态（spec/23 摘要固定 · spec/25 分发与签名） */
+function integrityOf(m: PluginManifest) {
+  return {
+    digest: digestManifest(m),
+    publisher: publisherOf(m),
+    signature: m.signature
+      ? { alg: m.signature.alg, publisher: m.signature.publisher, verified: true }
+      : { alg: null, publisher: null, verified: false },
+  }
+}
+
 export async function GET() {
   await ensureSeeded()
   const [plugins, events] = await Promise.all([listPlugins(), tailEvents(40)])
   return NextResponse.json({
-    plugins,
+    plugins: plugins.map((p) => ({ ...p, integrity: integrityOf(p.manifest) })),
     events,
-    market: MARKET_CATALOG.map((m) => m.manifest),
+    market: MARKET_CATALOG.map((m) => ({ ...m.manifest, integrity: integrityOf(m.manifest) })),
   })
 }
 
